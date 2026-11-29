@@ -32,7 +32,9 @@ run_checks() {
       echo "$unformatted" >&2
       exit 1
     fi
-    go vet ./... && go test -race -count=1 ./...
+    # The scrub timing cases allow ten times their limit under -race only
+    # when the same cases also pass uninstrumented at the plain limit.
+    go vet ./... && go test -race -count=1 ./... && go test -count=1 -run TestScrub ./...
   '
 }
 
