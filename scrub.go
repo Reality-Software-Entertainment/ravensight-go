@@ -93,6 +93,7 @@ func scrub(text string) string {
 		return match
 	})
 	text = replaceLongRuns(text)
+	text = replaceGluedEmails(text)
 	// After the long runs, so it never starts inside a run. The leftmost
 	// match of a class-prefixed pattern starts its run, so the mapped rule
 	// needs no check of the character before.
@@ -182,8 +183,7 @@ func isRunByte(c byte) bool {
 }
 
 // replaceEmails is the reference's email rule with its lookbehind: a match
-// may not start right after a local part character, except right where the
-// previous address ended. Such a start lies inside
+// may not start right after a local part character (version 7's rule). Such a start lies inside
 // a run the reference already tried, so the search resumes past that run.
 func replaceEmails(text string) string {
 	var b strings.Builder
@@ -203,17 +203,45 @@ func replaceEmails(text string) string {
 		}
 		b.WriteString(text[copied:start])
 		b.WriteString("[email]")
-		// Contract version 8: another address may start right where this one
-		// ended (`a@b.com_c@d.com`), with no check of the character before.
+		copied, pos = end, end
+	}
+	if copied == 0 {
+		return text
+	}
+	b.WriteString(text[copied:])
+	return b.String()
+}
+
+// replaceGluedEmails runs after the long runs (contract version 8): an
+// address that starts right where an `[email]` ends becomes `[email]` too,
+// as many times in a row as one is found (`a@b.com_c@d.com`). It starts only
+// at an `[email]`, so it is linear.
+func replaceGluedEmails(text string) string {
+	const mark = "[email]"
+	var b strings.Builder
+	copied, at := 0, 0
+	for {
+		i := strings.Index(text[at:], mark)
+		if i < 0 {
+			break
+		}
+		start := at + i
+		end := start + len(mark)
+		glued := 0
 		for {
 			m := scrubEmailAt.FindStringIndex(text[end:])
 			if m == nil {
 				break
 			}
-			b.WriteString("[email]")
+			glued++
 			end += m[1]
 		}
-		copied, pos = end, end
+		if glued > 0 {
+			b.WriteString(text[copied:start])
+			b.WriteString(strings.Repeat(mark, glued+1))
+			copied = end
+		}
+		at = end
 	}
 	if copied == 0 {
 		return text

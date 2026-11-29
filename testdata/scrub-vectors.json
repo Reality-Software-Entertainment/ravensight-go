@@ -641,6 +641,26 @@
       "name": "email glued to an email by a full stop",
       "in": "x@y.zz.w@v.uu end",
       "out": "[email][email] end"
+    },
+    {
+      "name": "glued email does not take a domain the email rule found",
+      "in": "a@b.com_c@d.com@secret-host.org x",
+      "out": "[email]_c@[email] x"
+    },
+    {
+      "name": "glued email with a dotted name",
+      "in": "x a@b.com_jo.ann@corp.example.com.",
+      "out": "x [email][email]."
+    },
+    {
+      "name": "three glued emails, where the email rule takes the second domain as in version 7",
+      "in": "a@b.com_c@d.com_e@f.com end",
+      "out": "[email]_c@[email] end"
+    },
+    {
+      "name": "glued email after an email placeholder already in the text",
+      "in": "[email]_c@d.com end",
+      "out": "[email][email] end"
     }
   ],
   "timing": {
@@ -946,6 +966,12 @@
         "name": "a@a.aa",
         "prefix": "",
         "repeat": "a@a.aa",
+        "suffix": ""
+      },
+      {
+        "name": "[email]a@b.co",
+        "prefix": "",
+        "repeat": "[email]a@b.co",
         "suffix": ""
       }
     ]

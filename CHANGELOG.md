@@ -21,7 +21,7 @@
   and an empty folder name is handled the same way on a second scrub.
 - Two addresses written with nothing between them
   (`a@b.com_c@d.com`) both become `[email]`.
-- The tests run all 128 shared scrub cases and 50 timing cases: every rule
+- The tests run all 132 shared scrub cases and 51 timing cases: every rule
   scrubs a 100,000 character hostile string in linear time.
 
 ## 0.1.0 - 2026-11-20
