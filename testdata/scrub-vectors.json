@@ -551,6 +551,96 @@
       "name": "url scheme word stops at a no-break space",
       "in": "a://x b?auth=1 c",
       "out": "a://x b?auth=1 c"
+    },
+    {
+      "name": "bearer after a long s",
+      "in": "ſBearer abc123def end",
+      "out": "ſ[token] end"
+    },
+    {
+      "name": "bearer after a kelvin sign",
+      "in": "KBearer abc123def end",
+      "out": "K[token] end"
+    },
+    {
+      "name": "full ipv6 before a kelvin sign",
+      "in": "ip 1:2:3:4:5:6:7:8K end",
+      "out": "ip [ip]K end"
+    },
+    {
+      "name": "short ipv6 after a long s",
+      "in": "ip ſfe80::1 end",
+      "out": "ip ſ[ip] end"
+    },
+    {
+      "name": "full ipv6 with no digit",
+      "in": "ip dead:beef:cafe:face:dead:beef:cafe:face end",
+      "out": "ip [ip] end"
+    },
+    {
+      "name": "bearer token with an inner equals sign",
+      "in": "auth Bearer abc=def end",
+      "out": "auth [token]def end"
+    },
+    {
+      "name": "url query stops at a tab",
+      "in": "GET https://h.example/x?t=abc\tdef end",
+      "out": "GET https://h.example/x\tdef end"
+    },
+    {
+      "name": "url query stops at an ogham space",
+      "in": "GET https://h.example/x?t=abc def end",
+      "out": "GET https://h.example/x def end"
+    },
+    {
+      "name": "url query stops at an en quad",
+      "in": "GET https://h.example/x?t=abc def end",
+      "out": "GET https://h.example/x def end"
+    },
+    {
+      "name": "url query stops at a paragraph separator",
+      "in": "GET https://h.example/x?t=abc def end",
+      "out": "GET https://h.example/x def end"
+    },
+    {
+      "name": "url query stops at a narrow no-break space",
+      "in": "GET https://h.example/x?t=abc def end",
+      "out": "GET https://h.example/x def end"
+    },
+    {
+      "name": "url query stops at a medium mathematical space",
+      "in": "GET https://h.example/x?t=abc def end",
+      "out": "GET https://h.example/x def end"
+    },
+    {
+      "name": "url query stops at a byte order mark",
+      "in": "GET https://h.example/x?t=abc﻿def end",
+      "out": "GET https://h.example/x﻿def end"
+    },
+    {
+      "name": "url query runs through a next line character",
+      "in": "GET https://h.example/x?t=abcdef end",
+      "out": "GET https://h.example/x end"
+    },
+    {
+      "name": "url query runs through a zero width space",
+      "in": "GET https://h.example/x?t=abc​def end",
+      "out": "GET https://h.example/x end"
+    },
+    {
+      "name": "email glued to an email by an underscore",
+      "in": "user@mail.com_admin@mail.com end",
+      "out": "[email][email] end"
+    },
+    {
+      "name": "email glued to an email by a plus",
+      "in": "a@b.com+c@d.com end",
+      "out": "[email][email] end"
+    },
+    {
+      "name": "email glued to an email by a full stop",
+      "in": "x@y.zz.w@v.uu end",
+      "out": "[email][email] end"
     }
   ],
   "timing": {
@@ -826,6 +916,36 @@
         "name": " a://",
         "prefix": "",
         "repeat": " a://",
+        "suffix": ""
+      },
+      {
+        "name": "a@b.co_",
+        "prefix": "",
+        "repeat": "a@b.co_",
+        "suffix": ""
+      },
+      {
+        "name": "a@b.co",
+        "prefix": "",
+        "repeat": "a@b.co",
+        "suffix": ""
+      },
+      {
+        "name": "a@b.c_",
+        "prefix": "",
+        "repeat": "a@b.c_",
+        "suffix": ""
+      },
+      {
+        "name": "x@",
+        "prefix": "",
+        "repeat": "x@",
+        "suffix": ""
+      },
+      {
+        "name": "a@a.aa",
+        "prefix": "",
+        "repeat": "a@a.aa",
         "suffix": ""
       }
     ]

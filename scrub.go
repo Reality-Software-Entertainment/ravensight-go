@@ -61,6 +61,7 @@ var (
 	scrubJWT        = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*`)
 	scrubKey        = regexp.MustCompile(`\bgt_[A-Za-z0-9_]+`)
 	scrubEmail      = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+	scrubEmailAt    = regexp.MustCompile(`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
 	scrubHomeUnix   = regexp.MustCompile(`/(?:Users|home)/[^/\\'"<>:\r\n]*`)
 	scrubHomeWin    = regexp.MustCompile(`[A-Za-z]:[\\/](?:` + ci("Users") + `|` + ci("Documents and Settings") + `)[\\/][^/\\'"<>:\r\n]*`)
 	scrubIPv4       = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
@@ -181,7 +182,8 @@ func isRunByte(c byte) bool {
 }
 
 // replaceEmails is the reference's email rule with its lookbehind: a match
-// may not start right after a local part character. Such a start lies inside
+// may not start right after a local part character, except right where the
+// previous address ended. Such a start lies inside
 // a run the reference already tried, so the search resumes past that run.
 func replaceEmails(text string) string {
 	var b strings.Builder
@@ -201,6 +203,16 @@ func replaceEmails(text string) string {
 		}
 		b.WriteString(text[copied:start])
 		b.WriteString("[email]")
+		// Contract version 8: another address may start right where this one
+		// ended (`a@b.com_c@d.com`), with no check of the character before.
+		for {
+			m := scrubEmailAt.FindStringIndex(text[end:])
+			if m == nil {
+				break
+			}
+			b.WriteString("[email]")
+			end += m[1]
+		}
 		copied, pos = end, end
 	}
 	if copied == 0 {

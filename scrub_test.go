@@ -37,8 +37,8 @@ func TestScrubVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &file); err != nil {
 		t.Fatal(err)
 	}
-	if file.Version != 8 || len(file.Cases) == 0 || len(file.Timing.Cases) == 0 {
-		t.Fatalf("unexpected vectors: version %d, %d cases", file.Version, len(file.Cases))
+	if file.Version != 8 || len(file.Cases) != 128 || len(file.Timing.Cases) != 50 {
+		t.Fatalf("unexpected vectors: version %d, %d cases, %d timing cases", file.Version, len(file.Cases), len(file.Timing.Cases))
 	}
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
