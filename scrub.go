@@ -14,8 +14,9 @@ import (
 // Go's regexp has no lookbehind. The URL passes find where a match can
 // start, refuse a start right after a character of the lookbehind's class
 // and then match the full pattern anchored there (replaceAfter); the email
-// rule checks the character before by hand. For the long run and the mapped
-// IPv6 rule the leftmost match already starts a run, so no check is needed.
+// rule checks the character before by hand. For the long run, the mapped
+// IPv6 rule and the JWT rule the leftmost match already starts a run or RE2
+// finds it in one linear scan, so no check is needed.
 // Go's regexp runs in linear time, and so does every check here.
 //
 // jsSpace is JavaScript's \s, which the server's rules use. Go's \s is
@@ -23,6 +24,9 @@ import (
 // ASCII letters where JavaScript does not, so the patterns below spell
 // both out to match the server exactly. Go's \b is ASCII, as the contract
 // asks everywhere except the URL scheme.
+// jsSpaceWide is the part of jsSpace outside ASCII.
+const jsSpaceWide = `\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
+
 const jsSpace = `\t\n\v\f\r \x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
 
 // ci spells a word case-insensitively with ASCII letters only.
@@ -46,10 +50,11 @@ var (
 	scrubURL       = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*://)(?:[^` + jsSpace + `/?#'"<>]*@)?([^` + jsSpace + `?#'"<>]*)(?:[?#][^` + jsSpace + `'"<>]*)?`)
 	// Contract version 8's last URL passes, after every other rule: the
 	// scheme is the whole word before `://` (ASCII letters, digits, `_`,
-	// `+`, `.`, `-` and every character outside ASCII), possibly empty.
-	scrubURLWord     = regexp.MustCompile(`(?:[A-Za-z0-9_+.\-]|[^\x00-\x7f])*://`)
-	scrubURLUserinfo = regexp.MustCompile(`^((?:[A-Za-z0-9_+.\-]|[^\x00-\x7f])*://)[^` + jsSpace + `/?#'"<>]*@`)
-	scrubURLLast     = regexp.MustCompile(`^((?:[A-Za-z0-9_+.\-]|[^\x00-\x7f])*://)([^` + jsSpace + `?#'"<>]*)(?:[?#][^` + jsSpace + `'"<>]*)?`)
+	// `+`, `.`, `-` and every character outside ASCII that is not
+	// whitespace), possibly empty.
+	scrubURLWord     = regexp.MustCompile(`(?:[A-Za-z0-9_+.\-]|[^\x00-\x7f` + jsSpaceWide + `])*://`)
+	scrubURLUserinfo = regexp.MustCompile(`^((?:[A-Za-z0-9_+.\-]|[^\x00-\x7f` + jsSpaceWide + `])*://)[^` + jsSpace + `/?#'"<>]*@`)
+	scrubURLLast     = regexp.MustCompile(`^((?:[A-Za-z0-9_+.\-]|[^\x00-\x7f` + jsSpaceWide + `])*://)([^` + jsSpace + `?#'"<>]*)(?:[?#][^` + jsSpace + `'"<>]*)?`)
 	// A short IPv6 form ending in an IPv4 address, already `:[ip]` here.
 	scrubIPv6Mapped = regexp.MustCompile(`[0-9A-Fa-f:]*:\[ip\]`)
 	scrubBearer     = regexp.MustCompile(`\b` + ci("Bearer") + `[` + jsSpace + `]+[A-Za-z0-9\-._~+/]+=*`)
@@ -71,7 +76,7 @@ func scrub(text string) string {
 	if text == "" {
 		return text
 	}
-	text = replaceAfter(scrubURLScheme, scrubURL, text, isSchemeByte7, "$1$2")
+	text = replaceAfter(scrubURLScheme, scrubURL, text, isScheme7, "$1$2")
 	text = scrubBearer.ReplaceAllString(text, "[token]")
 	text = scrubJWT.ReplaceAllString(text, "[token]")
 	text = scrubKey.ReplaceAllString(text, "[token]")
@@ -86,28 +91,37 @@ func scrub(text string) string {
 		}
 		return match
 	})
-	// The leftmost match of a class-prefixed pattern starts its run, so the
-	// mapped rule needs no check of the character before.
+	text = replaceLongRuns(text)
+	// After the long runs, so it never starts inside a run. The leftmost
+	// match of a class-prefixed pattern starts its run, so the mapped rule
+	// needs no check of the character before.
 	text = scrubIPv6Mapped.ReplaceAllStringFunc(text, func(match string) string {
 		if strings.Contains(match, "::") {
 			return "[ip]"
 		}
 		return match
 	})
-	text = replaceLongRuns(text)
-	text = replaceAfter(scrubURLWord, scrubURLUserinfo, text, isSchemeByte8, "$1")
-	return replaceAfter(scrubURLWord, scrubURLLast, text, isSchemeByte8, "$1$2")
+	text = replaceAfter(scrubURLWord, scrubURLUserinfo, text, isScheme8, "$1")
+	return replaceAfter(scrubURLWord, scrubURLLast, text, isScheme8, "$1$2")
 }
 
-// isSchemeByte7 is version 7's lookbehind class [A-Za-z0-9+.-].
-func isSchemeByte7(c byte) bool {
-	return isASCIIAlnum(c) || c == '+' || c == '.' || c == '-'
+// isScheme7 is version 7's lookbehind class [A-Za-z0-9+.-].
+func isScheme7(r rune) bool {
+	return r < 0x80 && (isASCIIAlnum(byte(r)) || r == '+' || r == '.' || r == '-')
 }
 
-// isSchemeByte8 is version 8's word class: [A-Za-z0-9_+.-] and every
-// character outside ASCII (every byte of its UTF-8 form is 0x80 or more).
-func isSchemeByte8(c byte) bool {
-	return c >= 0x80 || isSchemeByte7(c) || c == '_'
+// isScheme8 is version 8's word class: [A-Za-z0-9_+.-] and every character
+// outside ASCII that is not whitespace in the server's set.
+func isScheme8(r rune) bool {
+	if r >= 0x80 {
+		return !isJSSpaceWide(r)
+	}
+	return isScheme7(r) || r == '_'
+}
+
+func isJSSpaceWide(r rune) bool {
+	return r == 0x00a0 || r == 0x1680 || r >= 0x2000 && r <= 0x200a || r == 0x2028 || r == 0x2029 ||
+		r == 0x202f || r == 0x205f || r == 0x3000 || r == 0xfeff
 }
 
 // replaceAfter emulates the reference's lookbehind: a match may not start
@@ -117,7 +131,7 @@ func isSchemeByte8(c byte) bool {
 // a run, and the search resumes past the run. The full pattern, anchored,
 // then runs only at an accepted start, so a refused start never scans the
 // rest of the text and the whole pass stays linear.
-func replaceAfter(scheme, full *regexp.Regexp, text string, inClass func(byte) bool, template string) string {
+func replaceAfter(scheme, full *regexp.Regexp, text string, inClass func(rune) bool, template string) string {
 	var b strings.Builder
 	pos, copied := 0, 0
 	for pos < len(text) {
@@ -126,7 +140,8 @@ func replaceAfter(scheme, full *regexp.Regexp, text string, inClass func(byte) b
 			break
 		}
 		start := pos + loc[0]
-		if start == 0 || !inClass(text[start-1]) {
+		prev, _ := utf8.DecodeLastRuneInString(text[:start])
+		if start == 0 || !inClass(prev) {
 			if m := full.FindStringSubmatchIndex(text[start:]); m != nil {
 				b.WriteString(text[copied:start])
 				b.Write(full.ExpandString(nil, template, text[start:], m))
@@ -135,9 +150,14 @@ func replaceAfter(scheme, full *regexp.Regexp, text string, inClass func(byte) b
 				continue
 			}
 		}
-		pos = start + 1
-		for pos < len(text) && inClass(text[pos]) {
-			pos++
+		_, width := utf8.DecodeRuneInString(text[start:])
+		pos = start + width
+		for pos < len(text) {
+			r, w := utf8.DecodeRuneInString(text[pos:])
+			if !inClass(r) {
+				break
+			}
+			pos += w
 		}
 	}
 	if copied == 0 {

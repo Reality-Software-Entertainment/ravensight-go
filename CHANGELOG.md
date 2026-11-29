@@ -19,7 +19,7 @@
   address that ends in an IPv4 address (`::ffff:1.2.3.4`).
 - A Windows home folder is found whatever comes before its drive letter,
   and an empty folder name is handled the same way on a second scrub.
-- The tests run all 106 shared scrub cases and 40 timing cases: every rule
+- The tests run all 110 shared scrub cases and 45 timing cases: every rule
   scrubs a 100,000 character hostile string in linear time.
 
 ## 0.1.0 - 2026-11-20

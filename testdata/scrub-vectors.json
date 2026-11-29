@@ -531,6 +531,26 @@
       "name": "url query stops at an ideographic space",
       "in": "GET https://h.example/x?t=abc　def end",
       "out": "GET https://h.example/x　def end"
+    },
+    {
+      "name": "ipv4 mapped ipv6 after a long run",
+      "in": "auth wJalrXUtnFEMIK7MDENGbPxRfiCYdeadbeefcafe0123::ffff:10.0.0.1 refused",
+      "out": "auth [token][ip] refused"
+    },
+    {
+      "name": "jwt after a dash",
+      "in": "id x-eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln end",
+      "out": "id x-[token] end"
+    },
+    {
+      "name": "jwt after a failed start in the same word",
+      "in": "x eyJab-eyJcd.eyJef.gh end",
+      "out": "x [token] end"
+    },
+    {
+      "name": "url scheme word stops at a no-break space",
+      "in": "a://x b?auth=1 c",
+      "out": "a://x b?auth=1 c"
     }
   ],
   "timing": {
@@ -776,6 +796,36 @@
         "name": " ",
         "prefix": "",
         "repeat": " ",
+        "suffix": ""
+      },
+      {
+        "name": "eyJ-",
+        "prefix": "",
+        "repeat": "eyJ-",
+        "suffix": ""
+      },
+      {
+        "name": "-eyJ",
+        "prefix": "",
+        "repeat": "-eyJ",
+        "suffix": ""
+      },
+      {
+        "name": "eyJf-",
+        "prefix": "",
+        "repeat": "eyJf-",
+        "suffix": ""
+      },
+      {
+        "name": "-eyJa.b",
+        "prefix": "",
+        "repeat": "-eyJa.b",
+        "suffix": ""
+      },
+      {
+        "name": " a://",
+        "prefix": "",
+        "repeat": " a://",
         "suffix": ""
       }
     ]
