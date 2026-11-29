@@ -14,7 +14,7 @@ import (
 )
 
 // Version is this SDK's version, sent on the session as "go/<Version>".
-const Version = "0.1.0"
+const Version = "0.1.1"
 
 // DefaultAPIURL is the Ravensight API.
 const DefaultAPIURL = "https://api.ravensight.io"

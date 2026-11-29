@@ -1,6 +1,6 @@
 {
-  "about": "Shared scrub cases from docs/errors/CONTRACT.md. The server (src/services/errorScrub.js) and every SDK copy this file into their tests and must produce `out` for each `in`. Change the contract and this file together.",
-  "version": 6,
+  "about": "Shared scrub cases from docs/errors/CONTRACT.md. The server (src/services/errorScrub.js) and every SDK copy this file into their tests and must produce `out` for each `in`, and scrub every `timing` case within its time limit. Change the contract and this file together.",
+  "version": 8,
   "cases": [
     {
       "name": "email",
@@ -131,6 +131,568 @@
       "name": "windows home with forward slashes",
       "in": "C:/Users/Jo Ann/game/x.cs",
       "out": "~/game/x.cs"
+    },
+    {
+      "name": "digit-free mixed-case secret",
+      "in": "key wJalrXUtnFEMIKMDENGbPxRfiCYEXAMPLEKEY leaked",
+      "out": "key [token] leaked"
+    },
+    {
+      "name": "digit-free base64 with plus and padding",
+      "in": "blob kTqPzRwXvBnMhJgFdSaLeYuIoQcVbNmZ+xWtRpLkHgFd== end",
+      "out": "blob [token] end"
+    },
+    {
+      "name": "digit-free secret with slashes",
+      "in": "aws wJalrXUtnFEMI/KMDENG/bPxRfiCYEXAMPLEKEYA leaked",
+      "out": "aws [token] leaked"
+    },
+    {
+      "name": "alternating case key with a dash",
+      "in": "sk-AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGh sent",
+      "out": "[token] sent"
+    },
+    {
+      "name": "lowercase run with no separator",
+      "in": "token abcdefghijklmnopqrstuvwxyzabcdefgh end",
+      "out": "token [token] end"
+    },
+    {
+      "name": "long camel case name with no call or member context is a token",
+      "in": "at SomeVeryLongCamelCaseClassNameWithoutDigits.Run",
+      "out": "at [token].Run"
+    },
+    {
+      "name": "leading underscore name stays",
+      "in": "at _on_inventory_slot_gui_input_received (slot.gd:3)",
+      "out": "at _on_inventory_slot_gui_input_received (slot.gd:3)"
+    },
+    {
+      "name": "path-shaped secret without a leading slash or extension",
+      "in": "secret ab12cd/ef34gh/ij56kl/mn78op/qr90st end",
+      "out": "secret [token] end"
+    },
+    {
+      "name": "path-shaped secret before a full stop",
+      "in": "leaked ab12cd/ef34gh/ij56kl/mn78op/qr90st. Then",
+      "out": "leaked [token]. Then"
+    },
+    {
+      "name": "relative folder with no extension is a token",
+      "in": "dir addons/inventory/ui/slots/controller end",
+      "out": "dir [token] end"
+    },
+    {
+      "name": "absolute path with a digit and no extension stays",
+      "in": "load /Game/Maps/Level2/Sublevels/Arena_Night_Variant",
+      "out": "load /Game/Maps/Level2/Sublevels/Arena_Night_Variant"
+    },
+    {
+      "name": "scheme path with no extension stays",
+      "in": "open user://saves/profile_slot2/autosave_backup failed",
+      "out": "open user://saves/profile_slot2/autosave_backup failed"
+    },
+    {
+      "name": "url path with opaque ids is a token",
+      "in": "GET https://api.example.com/v1/download/abc123def456ghi789/tok9f86d081884c7d",
+      "out": "GET https://api.example.[token]"
+    },
+    {
+      "name": "absolute path with opaque ids is a token",
+      "in": "load /v1/download/abc123def456ghi789/tok9f86d081884c7d",
+      "out": "load [token]"
+    },
+    {
+      "name": "path with one secret-looking segment is a token",
+      "in": "open /Game/Maps/k7mdeng2bpx/Level2/Arena_Night.umap",
+      "out": "open [token].umap"
+    },
+    {
+      "name": "digit-free dash secret is a token",
+      "in": "token xkcd-qwer-tyui-opas-dfgh-jklz-xcvb sent",
+      "out": "token [token] sent"
+    },
+    {
+      "name": "digit-free underscore secret is a token",
+      "in": "key correct_horse_battery_staple_lamp_river ok",
+      "out": "key [token] ok"
+    },
+    {
+      "name": "quoted digit-free secret is a token",
+      "in": "api key 'correct_horse_battery_staple_lamp_river'",
+      "out": "api key '[token]'"
+    },
+    {
+      "name": "name with no call or member context is a token",
+      "in": "signal _on_inventory_slot_gui_input_received failed",
+      "out": "signal [token] failed"
+    },
+    {
+      "name": "method after a dot stays",
+      "in": "at Player.handle_inventory_slot_gui_input_received()",
+      "out": "at Player.handle_inventory_slot_gui_input_received()"
+    },
+    {
+      "name": "cpp member after a scope stays",
+      "in": "at Inventory::on_inventory_slot_gui_input_received",
+      "out": "at Inventory::on_inventory_slot_gui_input_received"
+    },
+    {
+      "name": "request message with a long path is a token",
+      "in": "POST api.example.com/v1/leaderboards/weekly/global 500",
+      "out": "POST api.example.[token] 500"
+    },
+    {
+      "name": "path before a long run is a token, the same on a second scrub",
+      "in": "dir addons/inventory/ui/slots/controller.wJalrXUtnFEMIKMDENGbPxRfiCYEXAMPLEKEY end",
+      "out": "dir [token].[token] end"
+    },
+    {
+      "name": "path piece of 32 or more characters is a token",
+      "in": "at Assets/Scripts/SomeVeryLongCamelCaseClassNameWithoutDigits.cs:12",
+      "out": "at [token].cs:12"
+    },
+    {
+      "name": "absolute path with a blob piece is a token",
+      "in": "at /ab12cd/ef34gh/ij56kl/mn78op/qr90st",
+      "out": "at [token]"
+    },
+    {
+      "name": "path-shaped run with a long dotted suffix is a token",
+      "in": "load addons/inventory/ui/slots/controller.a1b2c3d4e5 now",
+      "out": "load [token].a1b2c3d4e5 now"
+    },
+    {
+      "name": "relative path with a short extension stays",
+      "in": "open Content/Maps/Arena/Sublevels/Level2.umap now",
+      "out": "open Content/Maps/Arena/Sublevels/Level2.umap now"
+    },
+    {
+      "name": "extension followed by run characters is not an extension",
+      "in": "at addons/inventory/ui/slots/controller.gd_wJalrXUtnFEMIKMDENGbPxRfiCYEXAMPLEKEY",
+      "out": "at [token].[token]"
+    },
+    {
+      "name": "run after a dot is not a path",
+      "in": "cfg.inventory/slots/controller/arena_night_variant end",
+      "out": "cfg.[token] end"
+    },
+    {
+      "name": "camel case name of 32 or more is a token even in a call",
+      "in": "at Menu.SomeVeryLongCamelCaseClassNameWithoutDigits()",
+      "out": "at Menu.[token]()"
+    },
+    {
+      "name": "short extension before a colon stays",
+      "in": "at res://addons/inventory/ui/slots/inventory_slot.gd:3",
+      "out": "at res://addons/inventory/ui/slots/inventory_slot.gd:3"
+    },
+    {
+      "name": "grouped uppercase blobs in a path are a token",
+      "in": "load /AB12/CD34/EF56/GH78/IJ90/KL12/MN34",
+      "out": "load [token]"
+    },
+    {
+      "name": "short engine acronym with a trailing digit stays",
+      "in": "at /Game/UE5/Textures/Arena_Night_Variant_Two",
+      "out": "at /Game/UE5/Textures/Arena_Night_Variant_Two"
+    },
+    {
+      "name": "combining mark after the paren is not a call",
+      "in": "at Inventory_Slot_Long_Handler_ForTheMenu(́x)",
+      "out": "at [token](́x)"
+    },
+    {
+      "name": "combining mark after a space and paren is not a call",
+      "in": "at Inventory_Slot_Long_Handler_ForTheMenu (⃐x)",
+      "out": "at [token] (⃐x)"
+    },
+    {
+      "name": "combining mark after the dot is not a member",
+      "in": "at .́Inventory_Slot_Long_Handler_ForTheMenu end",
+      "out": "at .́[token] end"
+    },
+    {
+      "name": "combining mark after the scope is not a member",
+      "in": "at Slot::́Inventory_Slot_Long_Handler_ForTheMenu end",
+      "out": "at Slot::́[token] end"
+    },
+    {
+      "name": "plain paren after a long name is a call",
+      "in": "at Inventory_Slot_Long_Handler_ForTheMenu(x)",
+      "out": "at Inventory_Slot_Long_Handler_ForTheMenu(x)"
+    },
+    {
+      "name": "path piece with doubled separators is a token",
+      "in": "k /x9--/y9__/z9-_/w9/v9/u9/t9/s9/r9/q9",
+      "out": "k [token]"
+    },
+    {
+      "name": "path piece with a leading underscore is a token",
+      "in": "at /__init__/game2/scripts/inventory_slot.gd:3",
+      "out": "at [token].gd:3"
+    },
+    {
+      "name": "home folder inside a long path, home rule first",
+      "in": "at /Users/jo2b9x/Projects/game/scripts/player_controller.gd:3",
+      "out": "at ~/Projects/game/scripts/player_controller.gd:3"
+    },
+    {
+      "name": "windows home after a digit",
+      "in": "x 1C:\\Users\\ann\\game\\a.gd",
+      "out": "x 1~\\game\\a.gd"
+    },
+    {
+      "name": "url userinfo up to the last at sign",
+      "in": "GET https://user:pa@ss@host.example/x",
+      "out": "GET https://host.example/x"
+    },
+    {
+      "name": "empty home folder name before a long run",
+      "in": "at C:\\Users\\/ab12cd/ef34gh/ij56kl/mn78op/qr90st(x)",
+      "out": "at ~[token](x)"
+    },
+    {
+      "name": "url after a digit and a full stop",
+      "in": "see 1.https://api.example.com/v1/x?token=abc end",
+      "out": "see 1.https://api.example.com/v1/x end"
+    },
+    {
+      "name": "url after a dash",
+      "in": "see -https://api.example.com/x?token=abc end",
+      "out": "see -https://api.example.com/x end"
+    },
+    {
+      "name": "url after an underscore",
+      "in": "cfg_https://api.example.com/x?token=abc end",
+      "out": "cfg_https://api.example.com/x end"
+    },
+    {
+      "name": "url after a digit",
+      "in": "see 9https://api.example.com/x?token=abc end",
+      "out": "see 9https://api.example.com/x end"
+    },
+    {
+      "name": "url after a letter outside ASCII",
+      "in": "voir éhttps://api.example.com/x?token=abc end",
+      "out": "voir éhttps://api.example.com/x end"
+    },
+    {
+      "name": "url after letters outside ASCII with no space",
+      "in": "错误https://api.example.com/x?token=abc 结束",
+      "out": "错误https://api.example.com/x 结束"
+    },
+    {
+      "name": "url after an emoji",
+      "in": "🎮https://api.example.com/x?token=abc end",
+      "out": "🎮https://api.example.com/x end"
+    },
+    {
+      "name": "key after a letter outside ASCII",
+      "in": "égt_live_abcdef12 refused",
+      "out": "é[token] refused"
+    },
+    {
+      "name": "bearer after a letter outside ASCII",
+      "in": "éBearer abc.def",
+      "out": "é[token]"
+    },
+    {
+      "name": "jwt after a letter outside ASCII",
+      "in": "éeyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl end",
+      "out": "é[token] end"
+    },
+    {
+      "name": "ipv4 between letters outside ASCII",
+      "in": "ip é192.168.1.20é end",
+      "out": "ip é[ip]é end"
+    },
+    {
+      "name": "url query with a paren",
+      "in": "GET https://api.example.com/x?token=abc(def)ghi end",
+      "out": "GET https://api.example.com/x end"
+    },
+    {
+      "name": "url query with a paren in a stack frame",
+      "in": "at load (https://cdn.example.com/app.js?v=3(beta):10:5) end",
+      "out": "at load (https://cdn.example.com/app.js end"
+    },
+    {
+      "name": "url fragment with a paren",
+      "in": "open https://h.example/p#sec(2)x end",
+      "out": "open https://h.example/p end"
+    },
+    {
+      "name": "ipv6 loopback",
+      "in": "::1 refused",
+      "out": "[ip] refused"
+    },
+    {
+      "name": "ipv6 loopback in brackets with a port",
+      "in": "connect [::1]:3000 failed",
+      "out": "connect [[ip]]:3000 failed"
+    },
+    {
+      "name": "ipv6 link local with a zone",
+      "in": "link fe80::1ff:fe23:4567:890a%en0 down",
+      "out": "link [ip]%en0 down"
+    },
+    {
+      "name": "ipv6 link local short",
+      "in": "link fe80::1 down",
+      "out": "link [ip] down"
+    },
+    {
+      "name": "ipv6 uppercase short",
+      "in": "up FE80::ABCD:1 now",
+      "out": "up [ip] now"
+    },
+    {
+      "name": "ipv4 mapped ipv6",
+      "in": "peer ::ffff:1.2.3.4 up",
+      "out": "peer [ip] up"
+    },
+    {
+      "name": "ipv4 mapped ipv6 with a port",
+      "in": "peer ::ffff:192.168.1.20:443 up",
+      "out": "peer [ip]:443 up"
+    },
+    {
+      "name": "ipv4 mapped ipv6 in brackets",
+      "in": "peer [::ffff:10.0.0.1]:80 up",
+      "out": "peer [[ip]]:80 up"
+    },
+    {
+      "name": "ipv4 mapped ipv6 in hex",
+      "in": "peer ::ffff:c0a8:114 up",
+      "out": "peer [ip] up"
+    },
+    {
+      "name": "ipv4 compatible ipv6",
+      "in": "old ::1.2.3.4 up",
+      "out": "old [ip] up"
+    },
+    {
+      "name": "cpp scopes with no digit are not ipv6",
+      "in": "at std::vector::at failed",
+      "out": "at std::vector::at failed"
     }
-  ]
+  ],
+  "timing": {
+    "about": "Each input is prefix + repeat, repeated until it is at least `length` characters (UTF-16 code units), + suffix. Scrubbing it must finish within `max_ms` of wall time: every rule is linear in the input (contract version 8). A quadratic rule takes minutes here. The output is not checked.",
+    "length": 100000,
+    "max_ms": 3000,
+    "cases": [
+      {
+        "name": "a",
+        "prefix": "",
+        "repeat": "a",
+        "suffix": ""
+      },
+      {
+        "name": "a.",
+        "prefix": "",
+        "repeat": "a.",
+        "suffix": ""
+      },
+      {
+        "name": "a1",
+        "prefix": "",
+        "repeat": "a1",
+        "suffix": ""
+      },
+      {
+        "name": "a@",
+        "prefix": "",
+        "repeat": "a@",
+        "suffix": ""
+      },
+      {
+        "name": "x@a.1",
+        "prefix": "x@",
+        "repeat": "a.",
+        "suffix": "1"
+      },
+      {
+        "name": "é",
+        "prefix": "",
+        "repeat": "é",
+        "suffix": ""
+      },
+      {
+        "name": "🎮",
+        "prefix": "",
+        "repeat": "🎮",
+        "suffix": ""
+      },
+      {
+        "name": "a_",
+        "prefix": "",
+        "repeat": "a_",
+        "suffix": ""
+      },
+      {
+        "name": "_a",
+        "prefix": "",
+        "repeat": "_a",
+        "suffix": ""
+      },
+      {
+        "name": "a-",
+        "prefix": "",
+        "repeat": "a-",
+        "suffix": ""
+      },
+      {
+        "name": "a+",
+        "prefix": "",
+        "repeat": "a+",
+        "suffix": ""
+      },
+      {
+        "name": "=",
+        "prefix": "",
+        "repeat": "=",
+        "suffix": ""
+      },
+      {
+        "name": " ",
+        "prefix": "",
+        "repeat": " ",
+        "suffix": ""
+      },
+      {
+        "name": "f::",
+        "prefix": "",
+        "repeat": "f::",
+        "suffix": ""
+      },
+      {
+        "name": "0:",
+        "prefix": "",
+        "repeat": "0:",
+        "suffix": ""
+      },
+      {
+        "name": "::ffff:",
+        "prefix": "",
+        "repeat": "::ffff:",
+        "suffix": ""
+      },
+      {
+        "name": "1.1.",
+        "prefix": "",
+        "repeat": "1.1.",
+        "suffix": ""
+      },
+      {
+        "name": "1.https://",
+        "prefix": "",
+        "repeat": "1.https://",
+        "suffix": ""
+      },
+      {
+        "name": "http://a",
+        "prefix": "",
+        "repeat": "http://a",
+        "suffix": ""
+      },
+      {
+        "name": "https://a@",
+        "prefix": "https://",
+        "repeat": "a@",
+        "suffix": ""
+      },
+      {
+        "name": "https://h/x?a(",
+        "prefix": "https://h/x?",
+        "repeat": "a(",
+        "suffix": ""
+      },
+      {
+        "name": "a(",
+        "prefix": "",
+        "repeat": "a(",
+        "suffix": ""
+      },
+      {
+        "name": "ab1/",
+        "prefix": "",
+        "repeat": "ab1/",
+        "suffix": ""
+      },
+      {
+        "name": "/ab1",
+        "prefix": "",
+        "repeat": "/ab1",
+        "suffix": ""
+      },
+      {
+        "name": "a/b.c",
+        "prefix": "",
+        "repeat": "a/b.c",
+        "suffix": ""
+      },
+      {
+        "name": "Ab_",
+        "prefix": "",
+        "repeat": "Ab_",
+        "suffix": ""
+      },
+      {
+        "name": "/home/",
+        "prefix": "",
+        "repeat": "/home/",
+        "suffix": ""
+      },
+      {
+        "name": "/Users/a ",
+        "prefix": "",
+        "repeat": "/Users/a ",
+        "suffix": ""
+      },
+      {
+        "name": "C:\\\\Users\\\\",
+        "prefix": "",
+        "repeat": "C:\\Users\\",
+        "suffix": ""
+      },
+      {
+        "name": "C:\\\\Documents and Settings\\\\a b",
+        "prefix": "",
+        "repeat": "C:\\Documents and Settings\\a b",
+        "suffix": ""
+      },
+      {
+        "name": "/home/a:",
+        "prefix": "",
+        "repeat": "/home/a:",
+        "suffix": ""
+      },
+      {
+        "name": "Bearer a",
+        "prefix": "Bearer ",
+        "repeat": "a",
+        "suffix": ""
+      },
+      {
+        "name": "eyJ",
+        "prefix": "",
+        "repeat": "eyJ",
+        "suffix": ""
+      },
+      {
+        "name": "eyJa.",
+        "prefix": "",
+        "repeat": "eyJa.",
+        "suffix": ""
+      },
+      {
+        "name": "gt_",
+        "prefix": "",
+        "repeat": "gt_",
+        "suffix": ""
+      }
+    ]
+  }
 }
