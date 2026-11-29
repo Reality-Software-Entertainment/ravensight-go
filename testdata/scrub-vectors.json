@@ -476,6 +476,61 @@
       "name": "cpp scopes with no digit are not ipv6",
       "in": "at std::vector::at failed",
       "out": "at std::vector::at failed"
+    },
+    {
+      "name": "url nested in a url path after a digit loses its userinfo",
+      "in": "fetch 1.https://proxy.example.com/https://admin:hunter2@10.0.0.5:5432/db failed",
+      "out": "fetch 1.https://proxy.example.com/https://[ip]:5432/db failed"
+    },
+    {
+      "name": "url nested in a url path loses its userinfo",
+      "in": "GET https://proxy.example.com/redis://default:s3cretpw@localhost:6379 x",
+      "out": "GET https://proxy.example.com/redis://localhost:6379 x"
+    },
+    {
+      "name": "bearer in the query of a url after a digit",
+      "in": "GET 9https://api.example.com/x?auth=Bearer abc123 failed",
+      "out": "GET 9https://api.example.com/x failed"
+    },
+    {
+      "name": "home folder with a space in the query of a url after a digit",
+      "in": "GET 9https://h.example/p?p=/Users/jo ann/x end",
+      "out": "GET 9https://h.example/p end"
+    },
+    {
+      "name": "url after a token placeholder",
+      "in": "Bearer https://h.example/x?secret=1",
+      "out": "[token]://h.example/x"
+    },
+    {
+      "name": "url with an empty scheme",
+      "in": "open (://h.example/x?secret=1) now",
+      "out": "open (://h.example/x now"
+    },
+    {
+      "name": "ipv6 colons before a mapped address",
+      "in": "peer ::::1.2.3.4 x",
+      "out": "peer [ip] x"
+    },
+    {
+      "name": "ipv6 colons before a loopback",
+      "in": "peer ::::1 x",
+      "out": "peer [ip] x"
+    },
+    {
+      "name": "bearer before a no-break space",
+      "in": "auth Bearer abc123 end",
+      "out": "auth [token] end"
+    },
+    {
+      "name": "url query stops at a no-break space",
+      "in": "GET https://h.example/x?t=abc def end",
+      "out": "GET https://h.example/x def end"
+    },
+    {
+      "name": "url query stops at an ideographic space",
+      "in": "GET https://h.example/x?t=abc　def end",
+      "out": "GET https://h.example/x　def end"
     }
   ],
   "timing": {
@@ -691,6 +746,36 @@
         "name": "gt_",
         "prefix": "",
         "repeat": "gt_",
+        "suffix": ""
+      },
+      {
+        "name": ":",
+        "prefix": "",
+        "repeat": ":",
+        "suffix": "[ip]"
+      },
+      {
+        "name": "https://u:p@a/",
+        "prefix": "",
+        "repeat": "https://u:p@a/",
+        "suffix": ""
+      },
+      {
+        "name": "a://b@",
+        "prefix": "",
+        "repeat": "a://b@",
+        "suffix": ""
+      },
+      {
+        "name": "::1.2.3.4",
+        "prefix": "",
+        "repeat": "::1.2.3.4",
+        "suffix": ""
+      },
+      {
+        "name": " ",
+        "prefix": "",
+        "repeat": " ",
         "suffix": ""
       }
     ]

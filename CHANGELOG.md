@@ -12,12 +12,14 @@
   like a path, is no longer kept.
 - A web address loses its query, fragment and `user:password@` (up to the
   last `@`) even when it is joined to the word before it (`1.https://`,
-  `x_https://`), and a query with `(` or `)` in it is removed whole.
+  `9https://`), and a web address inside another one's path loses its
+  `user:password@` too. A query with `(` or `)` in it is removed whole.
+  Spaces are the server's set, including no-break and ideographic spaces.
 - IPv6 short forms become `[ip]`, including `::1`, `fe80::1` and an
   address that ends in an IPv4 address (`::ffff:1.2.3.4`).
 - A Windows home folder is found whatever comes before its drive letter,
   and an empty folder name is handled the same way on a second scrub.
-- The tests run all 95 shared scrub cases and 35 timing cases: every rule
+- The tests run all 106 shared scrub cases and 40 timing cases: every rule
   scrubs a 100,000 character hostile string in linear time.
 
 ## 0.1.0 - 2026-11-20

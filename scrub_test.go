@@ -57,8 +57,8 @@ func TestScrubVectors(t *testing.T) {
 			input := tc.Prefix + strings.Repeat(tc.Repeat, (file.Timing.Length+unit-1)/unit) + tc.Suffix
 			started := time.Now()
 			scrub(input)
-			if took := time.Since(started); took >= time.Duration(file.Timing.MaxMs)*time.Millisecond {
-				t.Errorf("took %v, limit %d ms", took, file.Timing.MaxMs)
+			if took := time.Since(started); took >= time.Duration(file.Timing.MaxMs*raceSlowdown)*time.Millisecond {
+				t.Errorf("took %v, limit %d ms", took, file.Timing.MaxMs*raceSlowdown)
 			}
 		})
 	}

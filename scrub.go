@@ -11,12 +11,12 @@ import (
 // (a copy of the platform's shared cases) is binding: every `in` must give
 // its `out`, and every timing case must scrub within its limit.
 //
-// Go's regexp has no lookbehind. Where the reference starts a pattern with a
-// lookbehind for the class the pattern starts with (the URL scheme, the long
-// run), the leftmost match already starts where a run starts, so no check is
-// needed. The email rule's next match can start right after the previous
-// one, so it checks the character before by hand and skips the rest of that
-// run. Go's regexp runs in linear time, and so does every check here.
+// Go's regexp has no lookbehind. The URL passes find where a match can
+// start, refuse a start right after a character of the lookbehind's class
+// and then match the full pattern anchored there (replaceAfter); the email
+// rule checks the character before by hand. For the long run and the mapped
+// IPv6 rule the leftmost match already starts a run, so no check is needed.
+// Go's regexp runs in linear time, and so does every check here.
 //
 // jsSpace is JavaScript's \s, which the server's rules use. Go's \s is
 // ASCII only, and Go's (?i) folds the long s and the Kelvin sign into
@@ -40,20 +40,29 @@ func ci(word string) string {
 }
 
 var (
-	// The scheme is the whole word before `://`: ASCII letters, digits,
-	// `_`, `+`, `.`, `-` and every character outside ASCII (version 8).
-	scrubURL       = regexp.MustCompile(`((?:[A-Za-z0-9_+.\-]|[^\x00-\x7f])+://)(?:[^` + jsSpace + `/?#'"<>]*@)?([^` + jsSpace + `?#'"<>]*)(?:[?#][^` + jsSpace + `'"<>]*)?`)
-	scrubBearer    = regexp.MustCompile(`\b` + ci("Bearer") + `[` + jsSpace + `]+[A-Za-z0-9\-._~+/]+=*`)
-	scrubJWT       = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*`)
-	scrubKey       = regexp.MustCompile(`\bgt_[A-Za-z0-9_]+`)
-	scrubEmail     = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
-	scrubHomeUnix  = regexp.MustCompile(`/(?:Users|home)/[^/\\'"<>:\r\n]*`)
-	scrubHomeWin   = regexp.MustCompile(`[A-Za-z]:[\\/](?:` + ci("Users") + `|` + ci("Documents and Settings") + `)[\\/][^/\\'"<>:\r\n]*`)
-	scrubIPv4      = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
-	scrubIPv6Full  = regexp.MustCompile(`\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b`)
-	scrubIPv6Short = regexp.MustCompile(`(?:\b[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,6})?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,6}\b)?(?::?\[ip\])?`)
-	scrubLongRun   = regexp.MustCompile(`[A-Za-z0-9+/=_-]{32,}`)
-	hasDigit       = regexp.MustCompile(`[0-9]`)
+	// Version 7's URL rule, first: the scheme starts with an ASCII letter
+	// that does not follow a letter, digit, `+`, `.` or `-` (checked by hand).
+	scrubURLScheme = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://`)
+	scrubURL       = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*://)(?:[^` + jsSpace + `/?#'"<>]*@)?([^` + jsSpace + `?#'"<>]*)(?:[?#][^` + jsSpace + `'"<>]*)?`)
+	// Contract version 8's last URL passes, after every other rule: the
+	// scheme is the whole word before `://` (ASCII letters, digits, `_`,
+	// `+`, `.`, `-` and every character outside ASCII), possibly empty.
+	scrubURLWord     = regexp.MustCompile(`(?:[A-Za-z0-9_+.\-]|[^\x00-\x7f])*://`)
+	scrubURLUserinfo = regexp.MustCompile(`^((?:[A-Za-z0-9_+.\-]|[^\x00-\x7f])*://)[^` + jsSpace + `/?#'"<>]*@`)
+	scrubURLLast     = regexp.MustCompile(`^((?:[A-Za-z0-9_+.\-]|[^\x00-\x7f])*://)([^` + jsSpace + `?#'"<>]*)(?:[?#][^` + jsSpace + `'"<>]*)?`)
+	// A short IPv6 form ending in an IPv4 address, already `:[ip]` here.
+	scrubIPv6Mapped = regexp.MustCompile(`[0-9A-Fa-f:]*:\[ip\]`)
+	scrubBearer     = regexp.MustCompile(`\b` + ci("Bearer") + `[` + jsSpace + `]+[A-Za-z0-9\-._~+/]+=*`)
+	scrubJWT        = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*`)
+	scrubKey        = regexp.MustCompile(`\bgt_[A-Za-z0-9_]+`)
+	scrubEmail      = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+	scrubHomeUnix   = regexp.MustCompile(`/(?:Users|home)/[^/\\'"<>:\r\n]*`)
+	scrubHomeWin    = regexp.MustCompile(`[A-Za-z]:[\\/](?:` + ci("Users") + `|` + ci("Documents and Settings") + `)[\\/][^/\\'"<>:\r\n]*`)
+	scrubIPv4       = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
+	scrubIPv6Full   = regexp.MustCompile(`\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b`)
+	scrubIPv6Short  = regexp.MustCompile(`(?:\b[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,6})?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,6}\b)?`)
+	scrubLongRun    = regexp.MustCompile(`[A-Za-z0-9+/=_-]{32,}`)
+	hasDigit        = regexp.MustCompile(`[0-9]`)
 )
 
 // scrub applies the shared rules to text, in the contract's order: URL,
@@ -62,7 +71,7 @@ func scrub(text string) string {
 	if text == "" {
 		return text
 	}
-	text = scrubURL.ReplaceAllString(text, "$1$2")
+	text = replaceAfter(scrubURLScheme, scrubURL, text, isSchemeByte7, "$1$2")
 	text = scrubBearer.ReplaceAllString(text, "[token]")
 	text = scrubJWT.ReplaceAllString(text, "[token]")
 	text = scrubKey.ReplaceAllString(text, "[token]")
@@ -72,12 +81,70 @@ func scrub(text string) string {
 	text = scrubIPv4.ReplaceAllString(text, "[ip]")
 	text = scrubIPv6Full.ReplaceAllString(text, "[ip]")
 	text = scrubIPv6Short.ReplaceAllStringFunc(text, func(match string) string {
-		if hasDigit.MatchString(match) || strings.HasSuffix(match, "[ip]") {
+		if hasDigit.MatchString(match) {
 			return "[ip]"
 		}
 		return match
 	})
-	return replaceLongRuns(text)
+	// The leftmost match of a class-prefixed pattern starts its run, so the
+	// mapped rule needs no check of the character before.
+	text = scrubIPv6Mapped.ReplaceAllStringFunc(text, func(match string) string {
+		if strings.Contains(match, "::") {
+			return "[ip]"
+		}
+		return match
+	})
+	text = replaceLongRuns(text)
+	text = replaceAfter(scrubURLWord, scrubURLUserinfo, text, isSchemeByte8, "$1")
+	return replaceAfter(scrubURLWord, scrubURLLast, text, isSchemeByte8, "$1$2")
+}
+
+// isSchemeByte7 is version 7's lookbehind class [A-Za-z0-9+.-].
+func isSchemeByte7(c byte) bool {
+	return isASCIIAlnum(c) || c == '+' || c == '.' || c == '-'
+}
+
+// isSchemeByte8 is version 8's word class: [A-Za-z0-9_+.-] and every
+// character outside ASCII (every byte of its UTF-8 form is 0x80 or more).
+func isSchemeByte8(c byte) bool {
+	return c >= 0x80 || isSchemeByte7(c) || c == '_'
+}
+
+// replaceAfter emulates the reference's lookbehind: a match may not start
+// right after a byte of the class. The scheme pattern finds where a match
+// can start (the full pattern's prefix, cheap to find); a start after a
+// class byte is refused, as the reference refuses every position inside such
+// a run, and the search resumes past the run. The full pattern, anchored,
+// then runs only at an accepted start, so a refused start never scans the
+// rest of the text and the whole pass stays linear.
+func replaceAfter(scheme, full *regexp.Regexp, text string, inClass func(byte) bool, template string) string {
+	var b strings.Builder
+	pos, copied := 0, 0
+	for pos < len(text) {
+		loc := scheme.FindStringIndex(text[pos:])
+		if loc == nil {
+			break
+		}
+		start := pos + loc[0]
+		if start == 0 || !inClass(text[start-1]) {
+			if m := full.FindStringSubmatchIndex(text[start:]); m != nil {
+				b.WriteString(text[copied:start])
+				b.Write(full.ExpandString(nil, template, text[start:], m))
+				copied = start + m[1]
+				pos = copied
+				continue
+			}
+		}
+		pos = start + 1
+		for pos < len(text) && inClass(text[pos]) {
+			pos++
+		}
+	}
+	if copied == 0 {
+		return text
+	}
+	b.WriteString(text[copied:])
+	return b.String()
 }
 
 func isEmailLocal(c byte) bool {
