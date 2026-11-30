@@ -99,7 +99,7 @@ func TestTheTrailIsBounded(t *testing.T) {
 	c := &Client{}
 	c.cap.trailOn = true
 	for i := 0; i < 50; i++ {
-		c.pushTrailLocked(trailLine(time.Duration(i)*time.Millisecond, "info", strings.Repeat("w", 200)))
+		c.pushTrailLocked(trailLine(time.Duration(i)*time.Millisecond, "info", strings.Repeat("w ", 100)))
 	}
 	if len(c.cap.trail) != 20 || utf16Len(c.cap.trail[0]) != 120 {
 		t.Fatalf("%d lines, first %d", len(c.cap.trail), utf16Len(c.cap.trail[0]))

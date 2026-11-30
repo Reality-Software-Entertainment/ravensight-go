@@ -4,7 +4,7 @@ Player analytics for games written in Go, and server events for Go game
 servers and backends, sent to [Ravensight](https://ravensight.io). One
 module, standard library only.
 
-Preview: version 0.1.0. Tested with the Go toolchain's race detector against
+Preview: version 0.1.1. Tested with the Go toolchain's race detector against
 a fake HTTP server on macOS (see "Running the tests"). It has not yet
 shipped inside a released game. Read the code before you ship it in a
 release build, and please open an issue with anything you hit.
@@ -20,7 +20,7 @@ release build, and please open an issue with anything you hit.
 ## Install
 
 ```sh
-go get github.com/Reality-Software-Entertainment/ravensight-go@v0.1.0
+go get github.com/Reality-Software-Entertainment/ravensight-go@v0.1.1
 ```
 
 ```go
@@ -300,10 +300,17 @@ captures, 3 per local key (type, message with numbers, ids and quoted text
 templated away, and the first stack line), 6 a minute, 10 trails. Text is
 scrubbed on the device before it is queued, with the server's rules:
 emails become `[email]`; `Bearer` tokens, JWT-shaped strings, `gt_` keys
-and runs of 32 or more of `A-Z a-z 0-9 + / = _ -` that contain a digit
-become `[token]` (a run that is a file path is kept); IP addresses become
-`[ip]`; home folders (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`)
-become `~`; a URL loses its query, fragment and `user:password@`. The
+and runs of 32 or more of `A-Z a-z 0-9 + / = _ -` become `[token]`, with or
+without a digit, unless the run is a file path (it starts with `/` or ends
+in a file extension, and none of its folders looks like a random id) or a
+function name made of words in a stack frame or a call; IPv4 and IPv6
+addresses, short forms included (`::1`, `fe80::1`, `::ffff:1.2.3.4`),
+become `[ip]`; home folders (`/Users/<name>`, `/home/<name>`,
+`C:\Users\<name>`, `C:\Documents and Settings\<name>`, either slash,
+spaces in the name included) become `~`; a web address loses its query,
+fragment and `user:password@`, wherever it sits in the text. The tests
+check every shared scrub case and that scrubbing stays fast on long
+hostile input. The
 message is cut to 200 characters, the stack to 2,000 and the type to 100.
 Once the caps are spent, a log line costs the hooks two atomic reads.
 
@@ -569,7 +576,7 @@ run id never runs as a real player.
 
 | ravensight-go | Go | Notes |
 | --- | --- | --- |
-| 0.1.0 | 1.22 or newer | Preview. Built and tested on macOS with the race detector; CI runs the same tests on Linux with Go 1.22 and the current release. Windows, mobile and browser builds have not been run. |
+| 0.1.1 | 1.22 or newer | Preview. Built and tested on macOS with the race detector; CI runs the same tests on Linux with Go 1.22 and the current release. Windows, mobile and browser builds have not been run. |
 
 ## Running the tests
 

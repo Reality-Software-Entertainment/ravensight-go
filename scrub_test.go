@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // testdata/scrub-vectors.json is a byte-for-byte copy of the platform's
@@ -22,12 +23,22 @@ func TestScrubVectors(t *testing.T) {
 			In   string `json:"in"`
 			Out  string `json:"out"`
 		} `json:"cases"`
+		Timing struct {
+			Length int `json:"length"`
+			MaxMs  int `json:"max_ms"`
+			Cases  []struct {
+				Name   string `json:"name"`
+				Prefix string `json:"prefix"`
+				Repeat string `json:"repeat"`
+				Suffix string `json:"suffix"`
+			} `json:"cases"`
+		} `json:"timing"`
 	}
 	if err := json.Unmarshal(raw, &file); err != nil {
 		t.Fatal(err)
 	}
-	if file.Version != 6 || len(file.Cases) == 0 {
-		t.Fatalf("unexpected vectors: version %d, %d cases", file.Version, len(file.Cases))
+	if file.Version != 8 || len(file.Cases) != 132 || len(file.Timing.Cases) != 51 {
+		t.Fatalf("unexpected vectors: version %d, %d cases, %d timing cases", file.Version, len(file.Cases), len(file.Timing.Cases))
 	}
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
@@ -39,10 +50,22 @@ func TestScrubVectors(t *testing.T) {
 			}
 		})
 	}
+	// Every rule is linear: each timing input must scrub within max_ms.
+	for _, tc := range file.Timing.Cases {
+		t.Run("timing "+tc.Name, func(t *testing.T) {
+			unit := utf16Len(tc.Repeat)
+			input := tc.Prefix + strings.Repeat(tc.Repeat, (file.Timing.Length+unit-1)/unit) + tc.Suffix
+			started := time.Now()
+			scrub(input)
+			if took := time.Since(started); took >= time.Duration(file.Timing.MaxMs*raceSlowdown)*time.Millisecond {
+				t.Errorf("took %v, limit %d ms", took, file.Timing.MaxMs*raceSlowdown)
+			}
+		})
+	}
 }
 
 func TestScrubFieldCutsBeforeAndAfter(t *testing.T) {
-	long := strings.Repeat("a", 5000) + " jane@example.com"
+	long := strings.Repeat("a ", 2500) + " jane@example.com"
 	if got := scrubField(long, 200); utf16Len(got) != 200 {
 		t.Fatalf("got %d units", utf16Len(got))
 	}
@@ -50,7 +73,7 @@ func TestScrubFieldCutsBeforeAndAfter(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 	// A huge input is cut before the scrub runs.
-	if got := scrubField(strings.Repeat("x", 1<<20), 2000); len(got) != 2000 {
+	if got := scrubField(strings.Repeat("x ", 1<<19), 2000); len(got) != 2000 {
 		t.Fatalf("got %d", len(got))
 	}
 }
